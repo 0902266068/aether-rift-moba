@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>星界裂隙：萬象之戰 3D | Aether Rift 3D MOBA</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 英雄選擇大廳 -->
+  <div id="lobby-screen" class="screen active">
+    <header class="lobby-header">
+      <div class="brand">
+        <div class="brand-badge">AETHER RIFT · 3D MOBA</div>
+        <h1>星界裂隙：<span>萬象之戰</span></h1>
+      </div>
+      <div class="mode-selector">
+        <button class="mode-btn active" data-mode="3v3">3v3 裂隙試煉</button>
+        <button class="mode-btn" data-mode="5v5">5v5 經典戰場</button>
+      </div>
+    </header>
+
+    <nav class="faction-tabs" id="faction-tabs">
+      <button class="faction-tab active" data-faction="all">全部英雄 (20)</button>
+      <button class="faction-tab" data-faction="xianxia">九霄仙盟</button>
+      <button class="faction-tab" data-faction="cyberpunk">霓虹駭域</button>
+      <button class="faction-tab" data-faction="fantasy">奧術聖庭</button>
+      <button class="faction-tab" data-faction="mecha">星穹機甲</button>
+    </nav>
+
+    <main class="lobby-body">
+      <section class="hero-grid" id="hero-grid"></section>
+
+      <aside class="hero-detail" id="hero-detail">
+        <div class="detail-visuals">
+          <div class="preview-3d-wrap">
+            <canvas id="hero-preview-3d" width="220" height="190"></canvas>
+            <span class="preview-hint">拖曳旋轉 3D 模型</span>
+          </div>
+          <div class="detail-portrait-col">
+            <canvas id="hero-preview-canvas" width="96" height="96"></canvas>
+            <div class="detail-badges">
+              <span id="detail-faction" class="badge"></span>
+              <span id="detail-role" class="badge role"></span>
+            </div>
+            <h2 id="detail-name">選擇英雄</h2>
+            <p id="detail-title" class="subtitle"></p>
+          </div>
+        </div>
+
+        <div class="stat-bars" id="detail-stats"></div>
+        <div class="skills-preview" id="detail-skills"></div>
+
+        <button id="btn-start-match" class="start-btn">開始對戰</button>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 3D 戰鬥畫面 -->
+  <div id="game-screen" class="screen">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- 頂部中央比分與時間（深墨細金框） -->
+    <div class="hud-top-center">
+      <span class="score blue" id="score-blue">0</span>
+      <span class="timer" id="match-timer">00:00</span>
+      <span class="score red" id="score-red">0</span>
+    </div>
+
+    <!-- 右上角金幣、KDA、效能、畫質與音效 -->
+    <div class="hud-top-right">
+      <span id="hud-kda" class="hud-pill">0 / 0 / 0</span>
+      <span class="hud-pill gold-pill"><span id="icon-coin" class="inline-svg"></span><b id="hud-gold">500</b></span>
+      <span class="hud-pill lvl-pill">Lv.<b id="hud-lvl">1</b></span>
+      <span id="hud-fps" class="hud-pill fps-pill">60 FPS</span>
+      <select id="quality-select" class="quality-select" title="畫質設定">
+        <option value="high">高畫質</option>
+        <option value="medium">中畫質</option>
+        <option value="low">低畫質</option>
+      </select>
+      <button id="btn-audio" class="icon-btn" title="音效與配樂"></button>
+      <button id="btn-exit-match" class="exit-btn" title="返回大廳">✕</button>
+    </div>
+
+    <!-- 左上角小地圖 + 6 格裝備欄 + 商店按鈕 -->
+    <div class="left-top-stack">
+      <div class="minimap-wrap">
+        <canvas id="minimap-canvas" width="172" height="172"></canvas>
+      </div>
+      <div class="equip-row">
+        <div id="hud-items" class="hud-items"></div>
+        <button id="btn-open-shop" class="shop-hud-btn" title="開啟裝備商店 (B)">
+          <span id="icon-shop" class="inline-svg"></span>
+          <span id="shop-gold-badge">500</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 擊殺播報 -->
+    <div id="kill-banner" class="kill-banner hidden"></div>
+
+    <!-- 拖曳技能取消區 -->
+    <div id="skill-cancel-zone" class="skill-cancel-zone hidden">✕ 拖曳至此取消施放</div>
+
+    <!-- 復活倒數 -->
+    <div id="respawn-overlay" class="respawn-overlay hidden">
+      <div class="respawn-card">
+        <div class="respawn-label">英雄陣亡 · 星界重塑中</div>
+        <div id="respawn-timer" class="respawn-count">5</div>
+      </div>
+    </div>
+
+    <!-- 裝備商店彈窗 -->
+    <div id="shop-modal" class="shop-modal hidden">
+      <div class="shop-card">
+        <div class="shop-header">
+          <h3>星界裝備商店</h3>
+          <div class="shop-tabs" id="shop-tabs">
+            <button class="shop-tab active" data-cat="all">全部</button>
+            <button class="shop-tab" data-cat="atk">攻擊</button>
+            <button class="shop-tab" data-cat="magic">法術</button>
+            <button class="shop-tab" data-cat="def">防禦</button>
+            <button class="shop-tab" data-cat="speed">移速</button>
+          </div>
+          <div class="shop-wallet">持有金幣：<b id="shop-wallet-gold">500</b></div>
+          <button id="btn-close-shop" class="exit-btn">✕</button>
+        </div>
+        <div id="shop-grid" class="shop-grid"></div>
+      </div>
+    </div>
+
+    <!-- 左下角深墨細金虛擬搖桿 -->
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- 回城讀條進度條 -->
+    <div id="recall-bar" class="recall-bar hidden">
+      <div class="recall-label">星界傳送回城中... <b id="recall-sec">3.5s</b></div>
+      <div class="recall-track"><div id="recall-fill" class="recall-fill"></div></div>
+    </div>
+
+    <!-- 快捷戰術技能（回城 R / 治癒 F） -->
+    <div class="summoner-row">
+      <button class="sum-btn" id="btn-recall" title="星界回城 (R)">
+        <span class="sum-label">回城</span>
+        <span class="sum-key">R</span>
+      </button>
+      <button class="sum-btn heal" id="btn-heal" title="戰術治癒 (F)">
+        <span class="sum-label">治癒</span>
+        <span class="sum-key">F</span>
+        <span class="cd-mask" id="cd-heal"></span>
+      </button>
+    </div>
+
+    <!-- 右下角原創圖示技能輪盤（支援拖曳瞄準與扇形冷卻遮罩） -->
+    <div class="controls-right">
+      <button class="skill-btn s1" id="btn-s1" data-skill="0">
+        <span class="skill-icon" id="icon-s1"></span>
+        <span class="skill-key">1</span>
+        <span class="skill-name" id="name-s1">技能1</span>
+        <span class="cd-mask" id="cd-s1"></span>
+      </button>
+      <button class="skill-btn s2" id="btn-s2" data-skill="1">
+        <span class="skill-icon" id="icon-s2"></span>
+        <span class="skill-key">2</span>
+        <span class="skill-name" id="name-s2">技能2</span>
+        <span class="cd-mask" id="cd-s2"></span>
+      </button>
+      <button class="skill-btn s3 ult" id="btn-s3" data-skill="2">
+        <span class="skill-icon" id="icon-s3"></span>
+        <span class="skill-key">3</span>
+        <span class="skill-name" id="name-s3">終極技</span>
+        <span class="cd-mask" id="cd-s3"></span>
+      </button>
+      <button class="atk-btn" id="btn-atk">
+        <span id="icon-atk"></span>
+        <small>Space</small>
+      </button>
+    </div>
+
+    <div class="controls-hint">移動：搖桿 / WASD · 普攻：Space · 技能：拖曳或 1/2/3 · 回城：R · 治癒：F · 商店：B</div>
+
+    <!-- 結算畫面 -->
+    <div id="result-overlay" class="result-overlay hidden">
+      <div class="result-card">
+        <h2 id="result-title">VICTORY</h2>
+        <p id="result-subtitle">敵方主堡已摧毀</p>
+        <div class="result-stats" id="result-stats"></div>
+        <button id="btn-back-lobby" class="start-btn">返回英雄大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

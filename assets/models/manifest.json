@@ -1,0 +1,31 @@
+{
+  "version": "2.2-hunyuan3d-blender45-fullcolor",
+  "pipeline": "ComfyUI (Z-Image Turbo + Hunyuan3D 2 Mini) -> Blender 4.5.10 LTS (Auto-Align + Jump-Flood PBR + Armature + 5 Animations)",
+  "heroes": {
+    "lingchen": "assets/models/lingchen.glb",
+    "zero": "assets/models/zero.glb",
+    "suli": "assets/models/suli.glb",
+    "sylva": "assets/models/sylva.glb",
+    "arthuria": "assets/models/arthuria.glb",
+    "rx01": "assets/models/rx01.glb"
+  },
+  "structures": {
+    "tower_blue": "assets/models/tower_blue.glb",
+    "tower_red": "assets/models/tower_red.glb",
+    "nexus_blue": "assets/models/tower_blue.glb",
+    "nexus_red": "assets/models/tower_red.glb"
+  },
+  "minions": {
+    "minion_blue": "assets/models/minion_blue.glb",
+    "minion_red": "assets/models/minion_red.glb"
+  },
+  "monsters": {
+    "monster_golem": "assets/models/monster_golem.glb",
+    "monster_dragon": "assets/models/monster_dragon.glb"
+  },
+  "props": {
+    "env_tree": "assets/models/env_tree.glb",
+    "env_rock": "assets/models/env_rock.glb",
+    "env_bush": "assets/models/env_bush.glb"
+  }
+}

@@ -1,0 +1,18 @@
+# 排除大型原始中間檔與本機開發工具快取，保持 GitHub Pages 部署輕量 (~40 MB)
+assets/raw_glb/
+assets/raw_concepts/
+assets/textures/
+artifacts/
+art_direction/
+tools/
+.continue/
+LOCAL_AI_GUIDE.md
+start_local_ai.bat
+start_game.bat
+deploy_github_pages.bat
+server.mjs
+**/__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
