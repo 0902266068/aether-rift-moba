@@ -16,6 +16,9 @@ class AudioManager {
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.mode = 'battle';
+    this.bgmAudio = null;
+    this.currentTrackUrl = null;
+    this.useStudioMp3 = true;
   }
 
   ensureContext() {
@@ -340,8 +343,43 @@ class AudioManager {
     setTimeout(() => this.playPluckHarp(1567.98, 0.32, 0.085), 75);
   }
 
-  // ===== 史詩管弦戰歌引擎 (128 BPM · D 小調英雄進行曲) =====
-  startBgm() {
+  // ===== 優先串流 ACE-Step 1.5 錄音室等級原創管弦配樂 MP3（自動無縫循環，失敗時降級至管弦合成器） =====
+  startBgm(mode = 'battle') {
+    this.mode = mode;
+    if (!this.enabled) return;
+    this.ensureContext();
+
+    const targetUrl = mode === 'lobby' ? 'assets/audio/bgm_lobby.mp3' : 'assets/audio/bgm_battle.mp3';
+    if (this.bgmAudio && this.currentTrackUrl === targetUrl && !this.bgmAudio.paused) return;
+
+    this.stopBgm();
+    if (this.useStudioMp3) {
+      try {
+        const el = new Audio(targetUrl);
+        el.loop = true;
+        el.volume = mode === 'lobby' ? 0.42 : 0.48;
+        this.bgmAudio = el;
+        this.currentTrackUrl = targetUrl;
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // 瀏覽器自動播放限制或尚未載入檔案時，保留待首次點擊自動播放或啟動備援配樂
+          });
+        }
+        el.onerror = () => {
+          this.bgmAudio = null;
+          this.currentTrackUrl = null;
+          this.startSynthBgm();
+        };
+        return;
+      } catch {
+        // fallback to synth
+      }
+    }
+    this.startSynthBgm();
+  }
+
+  startSynthBgm() {
     if (!this.enabled || this.bgmTimer) return;
     this.ensureContext();
 
@@ -407,6 +445,16 @@ class AudioManager {
   }
 
   stopBgm() {
+    if (this.bgmAudio) {
+      try {
+        this.bgmAudio.pause();
+        this.bgmAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.bgmAudio = null;
+      this.currentTrackUrl = null;
+    }
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;

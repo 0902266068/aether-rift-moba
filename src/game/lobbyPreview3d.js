@@ -24,12 +24,14 @@ export class LobbyHeroPreview3D {
     this.camera.position.set(0, 4.1, 11.2);
     this.camera.lookAt(0, 2.8, 0);
 
-    const hemi = new THREE.HemisphereLight(0xcbe8ff, 0x182b3a, 1.0);
-    const key = new THREE.DirectionalLight(0xfff1d6, 1.6);
-    key.position.set(6, 10, 8);
-    const rim = new THREE.DirectionalLight(0x5fc5ff, 0.9);
-    rim.position.set(-7, 5, -6);
-    this.scene.add(hemi, key, rim);
+    const hemi = new THREE.HemisphereLight(0xd8efff, 0x1e2c3a, 1.15);
+    const key = new THREE.DirectionalLight(0xfff4e0, 1.85);
+    key.position.set(5, 9, 9);
+    const faceFill = new THREE.DirectionalLight(0xfff8ee, 0.85);
+    faceFill.position.set(0, 4.5, 10);
+    const rim = new THREE.DirectionalLight(0x5fc5ff, 1.15);
+    rim.position.set(-7, 6, -6);
+    this.scene.add(hemi, key, faceFill, rim);
 
     // 細金石雕展示台
     const ped = new THREE.Mesh(

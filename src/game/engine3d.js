@@ -1,9 +1,21 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { HEROES } from '../data/heroes.js';
 import { MAP_SIZE, BASES, LANE_WAYPOINTS, BUSHES, JUNGLE_PITS, JUNGLE_CAMPS, createInitialStructures } from './map.js';
 import { audio } from './audio.js';
 import { createFlagstoneTextures, createGrassTexture, createWaterTexture } from './textures.js';
+import {
+  getRuneCircleTexture,
+  createGlslSlashMesh,
+  createEnergyDomeMesh,
+  createDualBeamGroup,
+  createGlowingSwordMesh,
+  createSparkSprite,
+} from './vfx3d.js';
 import {
   buildRealisticHeroModel,
   buildArmoredMinionModel,
@@ -93,7 +105,25 @@ export class MobaEngine3D {
     this.fps = 60;
     this.fpsFrames = 0;
     this.fpsTimer = 0;
-    this.maxVfx = 90;
+    this.maxVfx = 140;
+    this.useBloom = true;
+
+    // 選擇性 HDR 輝光後製管線（UnrealBloomPass）：讓技能法陣、劍氣、雷射與大招呈現電影級輝光，同時維持地形銳利
+    try {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.42, // strength：恰到好處的技能光暈不泛白
+        0.38, // radius
+        0.78  // threshold：僅針對高亮度技能特效與晶石發光
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    } catch {
+      this.composer = null;
+      this.useBloom = false;
+    }
 
     this.build3DMap();
     this.buildAimIndicators();
@@ -103,15 +133,18 @@ export class MobaEngine3D {
     if (level === 'low') {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
-      this.maxVfx = 40;
+      this.useBloom = false;
+      this.maxVfx = 60;
     } else if (level === 'medium') {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
       this.renderer.shadowMap.enabled = true;
-      this.maxVfx = 70;
+      this.useBloom = true;
+      this.maxVfx = 110;
     } else {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       this.renderer.shadowMap.enabled = true;
-      this.maxVfx = 110;
+      this.useBloom = true;
+      this.maxVfx = 160;
     }
   }
 
@@ -475,6 +508,8 @@ export class MobaEngine3D {
 
   resize(w, h) {
     this.renderer.setSize(w, h);
+    if (this.composer) this.composer.setSize(w, h);
+    if (this.bloomPass) this.bloomPass.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.overlay.width = w;
@@ -552,35 +587,84 @@ export class MobaEngine3D {
     }
   }
 
-  spawnRing3D(x, y, maxR, colorHex, duration = 0.45) {
+  spawnParticleBurst3D(x, y, colorHex, count = 16, speed = 14) {
+    const n = Math.min(count, 24);
+    for (let i = 0; i < n; i++) {
+      this.trimVfxBudget();
+      const sp = createSparkSprite(i % 3 === 0 ? 0xffffff : colorHex, 1.1 + Math.random() * 1.4);
+      sp.position.set(x * S, 1.8 + Math.random() * 1.5, y * S);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speed * (0.4 + Math.random() * 0.85);
+      this.dynamicGroup.add(sp);
+      this.vfx3d.push({
+        type: 'spark',
+        mesh: sp,
+        vx: Math.cos(ang) * spd,
+        vy: 6 + Math.random() * 11,
+        vz: Math.sin(ang) * spd,
+        life: 0.36 + Math.random() * 0.25,
+        maxLife: 0.6,
+      });
+    }
+  }
+
+  spawnRuneCircle3D(x, y, radius, colorHex, duration = 1.0) {
     this.trimVfxBudget();
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.76, 1.0, 32),
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(radius * S * 2.1, radius * S * 2.1),
+      new THREE.MeshBasicMaterial({
+        map: getRuneCircleTexture(),
+        color: colorHex,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x * S, 0.44, y * S);
+    this.dynamicGroup.add(mesh);
+    this.vfx3d.push({ type: 'rune', mesh, life: duration, maxLife: duration });
+  }
+
+  spawnEnergyDome3D(x, y, radius, colorHex, duration = 0.55) {
+    this.trimVfxBudget();
+    const mesh = createEnergyDomeMesh(radius * S, colorHex);
+    mesh.position.set(x * S, 0.2, y * S);
+    this.dynamicGroup.add(mesh);
+    this.vfx3d.push({ type: 'shader', mesh, scaleGrow: 0.22, life: duration, maxLife: duration });
+  }
+
+  spawnRing3D(x, y, maxR, colorHex, duration = 0.48) {
+    this.trimVfxBudget();
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.72, 1.0, 36),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x * S, 0.42, y * S);
     this.dynamicGroup.add(mesh);
     this.vfx3d.push({ type: 'ring', mesh, maxR: maxR * S, life: duration, maxLife: duration });
+    if (maxR >= 120) {
+      this.spawnEnergyDome3D(x, y, maxR * 0.72, colorHex, duration * 0.9);
+      this.spawnParticleBurst3D(x, y, colorHex, 14, 16);
+    }
   }
 
-  spawnSlashArc3D(x, y, angle, radius, colorHex, duration = 0.24) {
+  spawnSlashArc3D(x, y, angle, radius, colorHex, duration = 0.28) {
     this.trimVfxBudget();
-    const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(radius * S * 0.55, radius * S, 20, 1, -Math.PI * 0.45, Math.PI * 0.9),
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
-    );
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = createGlslSlashMesh(radius * S, colorHex);
     mesh.rotation.z = angle;
-    mesh.position.set(x * S, 1.9, y * S);
+    mesh.position.set(x * S, 2.1, y * S);
     this.dynamicGroup.add(mesh);
-    this.vfx3d.push({ type: 'slash', mesh, life: duration, maxLife: duration });
+    this.vfx3d.push({ type: 'shader', mesh, scaleGrow: 0.45, life: duration, maxLife: duration });
   }
 
-  spawnSwordRain3D(cx, cy, radius, colorHex, count = 10) {
+  spawnSwordRain3D(cx, cy, radius, colorHex, count = 12) {
+    this.spawnRuneCircle3D(cx, cy, radius, colorHex, 1.15);
     this.spawnRing3D(cx, cy, radius, colorHex, 0.85);
-    const bladeGeo = new THREE.ConeGeometry(0.24, 3.8, 4);
-    const bladeMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
+    this.triggerShake(1.1, 0.24);
     const n = Math.min(count, 12);
     for (let i = 0; i < n; i++) {
       this.trimVfxBudget();
@@ -588,27 +672,32 @@ export class MobaEngine3D {
       const distR = Math.random() * radius * 0.82;
       const sx = (cx + Math.cos(ang) * distR) * S;
       const sz = (cy + Math.sin(ang) * distR) * S;
-      const sword = new THREE.Mesh(bladeGeo, bladeMat.clone());
-      sword.rotation.x = Math.PI;
-      sword.position.set(sx, 18 + Math.random() * 9, sz);
+      const sword = createGlowingSwordMesh(colorHex);
+      sword.position.set(sx, 20 + Math.random() * 10, sz);
       this.dynamicGroup.add(sword);
-      this.vfx3d.push({ type: 'falling_sword', mesh: sword, vy: -36 - Math.random() * 10, life: 0.75, maxLife: 0.75 });
+      this.vfx3d.push({
+        type: 'falling_sword',
+        mesh: sword,
+        vy: -42 - Math.random() * 12,
+        impactDone: false,
+        colorHex,
+        life: 0.82,
+        maxLife: 0.82,
+      });
     }
   }
 
-  spawnBeam3D(x1, y1, x2, y2, colorHex, width = 20, duration = 0.3) {
+  spawnBeam3D(x1, y1, x2, y2, colorHex, width = 20, duration = 0.34) {
     this.trimVfxBudget();
     const len = Math.max(1, Math.hypot(x2 - x1, y2 - y1) * S);
     const ang = Math.atan2(y2 - y1, x2 - x1);
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(width * S * 0.28, width * S * 0.28, len, 8),
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 })
-    );
-    mesh.position.set(((x1 + x2) / 2) * S, 2.2, ((y1 + y2) / 2) * S);
-    mesh.rotation.z = Math.PI / 2;
-    mesh.rotation.y = -ang;
-    this.dynamicGroup.add(mesh);
-    this.vfx3d.push({ type: 'beam', mesh, life: duration, maxLife: duration });
+    const group = createDualBeamGroup(len, width * S, colorHex);
+    group.position.set(((x1 + x2) / 2) * S, 2.3, ((y1 + y2) / 2) * S);
+    group.rotation.z = Math.PI / 2;
+    group.rotation.y = -ang;
+    this.dynamicGroup.add(group);
+    this.vfx3d.push({ type: 'group_fade', mesh: group, life: duration, maxLife: duration });
+    this.spawnParticleBurst3D(x2, y2, colorHex, 10, 11);
   }
 
   spawnPillar3D(x, y, colorHex, duration = 0.85, radius = 2.0) {
@@ -1358,12 +1447,35 @@ export class MobaEngine3D {
         const s = 0.5 + v.maxR * t;
         v.mesh.scale.set(s, s, 1);
         v.mesh.material.opacity = 1 - t;
+      } else if (v.type === 'shader') {
+        if (v.mesh.material?.uniforms?.uProgress) v.mesh.material.uniforms.uProgress.value = t;
+        if (v.scaleGrow) v.mesh.scale.setScalar(1 + t * v.scaleGrow);
+      } else if (v.type === 'rune') {
+        v.mesh.rotation.z += dt * 1.4;
+        v.mesh.material.opacity = t < 0.2 ? t / 0.2 : (1 - t) / 0.8;
+      } else if (v.type === 'spark') {
+        v.mesh.position.x += v.vx * dt;
+        v.mesh.position.y = Math.max(0.2, v.mesh.position.y + v.vy * dt);
+        v.mesh.position.z += v.vz * dt;
+        v.vy -= 26 * dt;
+        v.mesh.material.opacity = 1 - t;
+      } else if (v.type === 'group_fade') {
+        v.mesh.traverse((o) => {
+          if (o.material) o.material.opacity = (1 - t) * 0.9;
+        });
       } else if (v.type === 'beam' || v.type === 'slash') {
         v.mesh.material.opacity = 1 - t;
         if (v.type === 'slash') v.mesh.scale.setScalar(1 + t * 0.35);
       } else if (v.type === 'falling_sword') {
-        v.mesh.position.y = Math.max(1.6, v.mesh.position.y + v.vy * dt);
-        v.mesh.material.opacity = v.life < 0.25 ? v.life / 0.25 : 0.92;
+        v.mesh.position.y = Math.max(1.8, v.mesh.position.y + v.vy * dt);
+        if (!v.impactDone && v.mesh.position.y <= 2.0) {
+          v.impactDone = true;
+          this.spawnHitSparks3D(v.mesh.position.x / S, v.mesh.position.z / S, v.colorHex || 0x38bdf8);
+        }
+        const fade = v.life < 0.25 ? v.life / 0.25 : 0.95;
+        v.mesh.traverse((o) => {
+          if (o.material) o.material.opacity = fade;
+        });
       }
       if (v.life <= 0) {
         this.dynamicGroup.remove(v.mesh);
@@ -1391,7 +1503,11 @@ export class MobaEngine3D {
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    if (this.useBloom && this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.renderOverlay();
     this.renderMinimap();
   }

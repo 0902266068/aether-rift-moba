@@ -49,6 +49,11 @@ audioBtn.addEventListener('click', () => {
   audioBtn.innerHTML = on ? UI_ICONS.soundOn : UI_ICONS.soundOff;
 });
 
+// 首次點擊大廳即自動播放 ACE-Step 史詩大廳配樂
+window.addEventListener('pointerdown', () => {
+  if (!engine.running && audio.enabled) audio.startBgm('lobby');
+}, { once: true });
+
 // ==================== LOBBY RENDERING ====================
 function renderHeroGrid() {
   heroGrid.innerHTML = '';
