@@ -4,7 +4,7 @@ import { MobaEngine3D } from './game/engine3d.js';
 import { LobbyHeroPreview3D } from './game/lobbyPreview3d.js';
 import { drawHeroPortrait } from './game/portraits.js';
 import { audio } from './game/audio.js';
-import { UI_ICONS, getSkillIconSvg, getItemCategoryIconSvg } from './game/icons.js';
+import { UI_ICONS, getSkillIconSvg, getItemCategoryIconSvg, getItemIconSvg, getItemTier } from './game/icons.js';
 
 let selectedHeroId = HEROES[0].id;
 let selectedFaction = 'all';
@@ -166,6 +166,23 @@ const engine = new MobaEngine3D(gameCanvas, overlayCanvas, minimapCanvas, {
     document.getElementById('hud-lvl').textContent = player.level;
     if (fps) document.getElementById('hud-fps').textContent = `${fps} FPS`;
 
+    // 底部中央商用英雄狀態面板即時更新（精準血量數值 + 延遲白條 + 經驗條 + 實時屬性）
+    const hpPct = Math.max(0, Math.min(100, (player.hp / Math.max(1, player.maxHp)) * 100));
+    const trailPct = Math.max(hpPct, Math.min(100, ((player.displayHp ?? player.hp) / Math.max(1, player.maxHp)) * 100));
+    const xpPct = Math.max(0, Math.min(100, (player.xp / Math.max(1, player.level * 140)) * 100));
+    const hpFill = document.getElementById('phud-hp-fill');
+    if (hpFill) {
+      hpFill.style.width = `${hpPct}%`;
+      document.getElementById('phud-hp-trail').style.width = `${trailPct}%`;
+      document.getElementById('phud-hp-text').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}${player.shield > 0 ? ` (+${Math.round(player.shield)})` : ''}`;
+      document.getElementById('phud-xp-fill').style.width = `${xpPct}%`;
+      document.getElementById('phud-lvl').textContent = player.level;
+      document.getElementById('phud-stats').textContent = `⚔${player.atk} · ⚡${player.speed} · ⏱${Math.round(player.cdr * 100)}%${player.dragonBuffTimer > 0 ? ' · 龍魂' : ''}`;
+    }
+
+    // 一鍵快購浮動推薦裝備檢測
+    updateQuickBuy(player);
+
     // 扇形冷卻遮罩 + 倒數
     for (let i = 0; i < 3; i++) {
       const mask = document.getElementById(`cd-s${i + 1}`);
@@ -237,16 +254,82 @@ const engine = new MobaEngine3D(gameCanvas, overlayCanvas, minimapCanvas, {
 // 暴露給開發測試與自動化截圖驗收
 window.__AETHER_ENGINE__ = engine;
 
+const quickBuyBtn = document.getElementById('quick-buy-btn');
+let currentQuickBuyItem = null;
+let lastQuickBuyId = null;
+
+function pickRecommendedItem(player) {
+  if (!player || player.items.length >= 6) return null;
+  const ownedIds = new Set(player.items.map((i) => i.id));
+  const isMage = player.hero.role === '法師' || player.hero.role === '輔助';
+  const isTank = player.hero.role === '坦克';
+  const order = isMage
+    ? ['boots_aether', 'orb_arcana', 'staff_void', 'crown_cosmos', 'armor_cyber', 'relic_dragon']
+    : isTank
+      ? ['boots_wind', 'armor_jade', 'armor_cyber', 'armor_titan', 'blade_fang', 'relic_dragon']
+      : ['boots_wind', 'blade_fang', 'blade_vamp', 'blade_infinity', 'armor_titan', 'relic_dragon'];
+
+  for (const id of order) {
+    if (ownedIds.has(id)) continue;
+    const item = ITEMS.find((it) => it.id === id);
+    if (item && player.gold >= item.cost) return item;
+  }
+  return ITEMS.find((it) => !ownedIds.has(it.id) && player.gold >= it.cost) || null;
+}
+
+function updateQuickBuy(player) {
+  if (!quickBuyBtn) return;
+  const rec = pickRecommendedItem(player);
+  currentQuickBuyItem = rec;
+  if (!rec) {
+    if (lastQuickBuyId !== null) {
+      quickBuyBtn.classList.add('hidden');
+      lastQuickBuyId = null;
+    }
+    return;
+  }
+  if (lastQuickBuyId !== rec.id) {
+    lastQuickBuyId = rec.id;
+    document.getElementById('quick-buy-icon').innerHTML = getItemIconSvg(rec);
+    document.getElementById('quick-buy-name').textContent = rec.name;
+    document.getElementById('quick-buy-cost').textContent = `${rec.cost} 金幣 · 點擊快購`;
+    quickBuyBtn.classList.remove('hidden');
+  }
+}
+
+quickBuyBtn?.addEventListener('click', () => {
+  if (currentQuickBuyItem && engine.buyItem(currentQuickBuyItem)) {
+    lastQuickBuyId = null;
+    renderHudItems();
+    updateQuickBuy(engine.player);
+    if (!shopModal.classList.contains('hidden')) renderShop();
+  }
+});
+
+function formatStatPills(stats) {
+  const pills = [];
+  if (stats.atk) pills.push(`+${stats.atk} 攻擊`);
+  if (stats.hp) pills.push(`+${stats.hp} 生命`);
+  if (stats.speed) pills.push(`+${stats.speed} 移速`);
+  if (stats.skillPower) pills.push(`+${Math.round(stats.skillPower * 100)}% 技傷`);
+  if (stats.cdr) pills.push(`+${Math.round(stats.cdr * 100)}% 冷卻`);
+  if (stats.lifesteal) pills.push(`+${Math.round(stats.lifesteal * 100)}% 吸血`);
+  return pills.map((t) => `<span class="stat-pill">${t}</span>`).join('');
+}
+
 function renderHudItems() {
   const wrap = document.getElementById('hud-items');
   const items = engine.player ? engine.player.items : [];
   wrap.innerHTML = '';
   for (let i = 0; i < 6; i++) {
     const slot = document.createElement('div');
-    slot.className = 'hud-item-slot';
     if (items[i]) {
-      slot.innerHTML = getItemCategoryIconSvg(items[i].category);
-      slot.title = items[i].name;
+      const tier = getItemTier(items[i].cost);
+      slot.className = `hud-item-slot filled ${tier}`;
+      slot.innerHTML = getItemIconSvg(items[i]);
+      slot.title = `${items[i].name}：${items[i].desc}`;
+    } else {
+      slot.className = 'hud-item-slot';
     }
     wrap.appendChild(slot);
   }
@@ -260,26 +343,71 @@ function renderShop() {
   const grid = document.getElementById('shop-grid');
   grid.innerHTML = '';
 
+  const tierNames = { rare: '精良', epic: '史詩', legendary: '傳說' };
   const list = selectedShopCat === 'all' ? ITEMS : ITEMS.filter((it) => it.category === selectedShopCat);
   for (const item of list) {
     const canBuy = p.gold >= item.cost && p.items.length < 6;
+    const tier = getItemTier(item.cost);
     const card = document.createElement('div');
-    card.className = 'shop-item';
+    card.className = `shop-item ${tier}${canBuy ? ' affordable' : ''}`;
     card.innerHTML = `
-      <div class="shop-item-head">
-        <span style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:18px;display:inline-flex;">${getItemCategoryIconSvg(item.category)}</span>${item.name}</span>
-        <span class="shop-item-cost">${item.cost} 金幣</span>
+      <div class="shop-item-top">
+        <div class="shop-item-icon">${getItemIconSvg(item)}</div>
+        <div class="shop-item-meta">
+          <div class="shop-item-name">
+            <span>${item.name}</span>
+            <span class="tier-tag ${tier}">${tierNames[tier]}</span>
+          </div>
+          <div class="shop-item-cost">${item.cost} 金幣</div>
+          <div class="shop-stat-pills">${formatStatPills(item.stats)}</div>
+        </div>
       </div>
       <div class="shop-item-desc">${item.desc}</div>
-      <button class="shop-buy-btn" ${canBuy ? '' : 'disabled'}>${p.items.length >= 6 ? '裝備欄已滿' : '購買'}</button>
+      <button class="shop-buy-btn" ${canBuy ? '' : 'disabled'}>${p.items.length >= 6 ? '裝備欄已滿' : canBuy ? '立即購買' : '金幣不足'}</button>
     `;
     card.querySelector('button').addEventListener('click', () => {
       if (engine.buyItem(item)) {
+        lastQuickBuyId = null;
         renderHudItems();
         renderShop();
       }
     });
     grid.appendChild(card);
+  }
+
+  // 底部 6 格已裝備欄（點擊可 70% 出售）與即時屬性總覽
+  const ownedWrap = document.getElementById('shop-owned-slots');
+  if (ownedWrap) {
+    ownedWrap.innerHTML = '';
+    for (let i = 0; i < 6; i++) {
+      const slot = document.createElement('div');
+      if (p.items[i]) {
+        slot.className = 'shop-owned-slot filled';
+        slot.innerHTML = getItemIconSvg(p.items[i]);
+        slot.title = `點擊出售 ${p.items[i].name} (+${Math.round(p.items[i].cost * 0.7)} 金幣)`;
+        slot.addEventListener('click', () => {
+          if (engine.sellItem(i)) {
+            lastQuickBuyId = null;
+            renderHudItems();
+            renderShop();
+          }
+        });
+      } else {
+        slot.className = 'shop-owned-slot';
+      }
+      ownedWrap.appendChild(slot);
+    }
+  }
+  const statsWrap = document.getElementById('shop-live-stats');
+  if (statsWrap) {
+    statsWrap.innerHTML = `
+      <span>❤ 生命 ${p.maxHp}</span>
+      <span>⚔ 攻擊 ${p.atk}</span>
+      <span>⚡ 移速 ${p.speed}</span>
+      <span>✨ 技傷 ${Math.round(p.skillPower * 100)}%</span>
+      <span>⏱ 冷卻 ${Math.round(p.cdr * 100)}%</span>
+      <span>🩸 吸血 ${Math.round(p.lifesteal * 100)}%</span>
+    `;
   }
 }
 
@@ -318,6 +446,12 @@ function startMatch() {
     document.getElementById(`name-s${i + 1}`).textContent = hero.skills[i].name;
     document.getElementById(`icon-s${i + 1}`).innerHTML = getSkillIconSvg(hero.id, i, hero.skills[i].type);
   }
+  // 初始化底部中央商用英雄狀態欄頭像與名稱
+  const phudCvs = document.getElementById('phud-portrait');
+  if (phudCvs) drawHeroPortrait(phudCvs.getContext('2d'), hero, 48, 48);
+  const phudName = document.getElementById('phud-name');
+  if (phudName) phudName.textContent = hero.name;
+  lastQuickBuyId = null;
 
   lobbyPreview3d?.setActive(false);
   lobbyScreen.classList.remove('active');

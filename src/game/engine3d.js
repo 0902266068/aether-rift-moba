@@ -434,6 +434,7 @@ export class MobaEngine3D {
       baseSpeed: heroData.speed,
       hp: heroData.hp,
       maxHp: heroData.hp,
+      displayHp: heroData.hp,
       shield: 0,
       atk: heroData.atk,
       speed: heroData.speed,
@@ -503,6 +504,18 @@ export class MobaEngine3D {
     audio.playBuy();
     this.spawnRing3D(p.x, p.y, 75, 0xf5c451, 0.55);
     this.spawnText(p.x, p.y, `購入 ${item.name}`, '#f5c451');
+    return true;
+  }
+
+  sellItem(idx) {
+    const p = this.player;
+    if (!p || idx < 0 || idx >= p.items.length) return false;
+    const [removed] = p.items.splice(idx, 1);
+    const refund = Math.round(removed.cost * 0.7);
+    p.gold += refund;
+    this.recalcHeroStats(p);
+    audio.playBuy();
+    this.spawnText(p.x, p.y, `出售 +${refund}G`, '#f5c451');
     return true;
   }
 
@@ -826,6 +839,9 @@ export class MobaEngine3D {
     }
 
     h.mesh.group.visible = true;
+    // 平滑追蹤白條扣血殘影（商用 MOBA 打擊回饋）
+    if (h.displayHp === undefined || h.displayHp < h.hp) h.displayHp = h.hp;
+    else h.displayHp = Math.max(h.hp, h.displayHp - h.maxHp * 0.55 * dt);
     h.atkTimer = Math.max(0, h.atkTimer - dt);
     h.swingAnim = Math.max(0, h.swingAnim - dt * 4.5);
     h.castAnim = Math.max(0, h.castAnim - dt * 3.0);
@@ -1516,63 +1532,158 @@ export class MobaEngine3D {
     const ctx = this.octx;
     ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
 
-    const drawBar = (sx, sy, w, h, ratio, color, shieldRatio = 0) => {
-      const r = clamp(ratio, 0, 1);
-      ctx.fillStyle = 'rgba(0,0,0,0.75)';
-      ctx.fillRect(sx - w / 2 - 1, sy - 1, w + 2, h + 2);
-      ctx.fillStyle = color;
-      ctx.fillRect(sx - w / 2, sy, w * r, h);
-      if (shieldRatio > 0) {
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(sx - w / 2, sy, w * clamp(shieldRatio, 0, 1), 2);
+    // 商用 MOBA 精緻分段血條繪製器（漸層光澤 + 扣血白條殘影 + 護盾 + 250HP 刻度 + 金屬外框）
+    const drawCommercialBar = (sx, sy, w, h, hp, maxHp, displayHp, cTop, cBot, shield = 0, tickStep = 250, goldBorder = false) => {
+      const x = Math.round(sx - w / 2);
+      const y = Math.round(sy);
+      const ratio = clamp(hp / Math.max(1, maxHp), 0, 1);
+      const trailRatio = clamp((displayHp ?? hp) / Math.max(1, maxHp), ratio, 1);
+      const shRatio = clamp(shield / Math.max(1, maxHp), 0, 1);
+
+      // 深色底槽與陰影
+      ctx.fillStyle = 'rgba(5, 10, 18, 0.88)';
+      ctx.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
+
+      // 扣血延遲白金殘影條
+      if (trailRatio > ratio + 0.005) {
+        ctx.fillStyle = '#fff5d6';
+        ctx.fillRect(x, y, w * trailRatio, h);
       }
+
+      // 主血條垂直漸層＋頂部高光
+      if (ratio > 0) {
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, cTop);
+        grad.addColorStop(1, cBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w * ratio, h);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(x, y, w * ratio, Math.max(1.5, h * 0.28));
+      }
+
+      // 護盾亮白藍條
+      if (shRatio > 0) {
+        const shW = Math.min(w, w * shRatio);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+        ctx.fillRect(x + Math.min(w - shW, w * ratio), y, shW, h);
+      }
+
+      // 250 HP 細刻度 / 1000 HP 粗刻度（經典傳說對決／英雄聯盟血量辨識標準）
+      if (tickStep > 0 && maxHp > tickStep) {
+        for (let v = tickStep; v < maxHp; v += tickStep) {
+          const tx = x + (v / maxHp) * w;
+          const isMajor = v % (tickStep * 4) === 0;
+          ctx.fillStyle = isMajor ? 'rgba(5, 10, 18, 0.85)' : 'rgba(5, 10, 18, 0.48)';
+          ctx.fillRect(tx, y, isMajor ? 1.6 : 1, isMajor ? h : h * 0.68);
+        }
+      }
+
+      // 金屬描邊外框
+      ctx.strokeStyle = goldBorder ? 'rgba(201, 170, 114, 0.92)' : 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = goldBorder ? 1.4 : 1;
+      ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
     };
 
-    // 防禦塔/主堡血條
-    for (const s of this.structures) {
-      if (!s.alive) continue;
-      const p = this.projectToScreen(s.x, s.y, s.type === 'nexus' ? 12 : 11);
-      if (p) drawBar(p.sx, p.sy, s.type === 'nexus' ? 84 : 58, 6, s.hp / s.maxHp, s.team === 'blue' ? '#3b82f6' : '#ef4444');
+    // 1. 小兵纖細血條（方便尾兵補刀）
+    for (const m of this.minions) {
+      if (!m.alive) continue;
+      const p = this.projectToScreen(m.x, m.y, 4.1);
+      if (!p) continue;
+      drawCommercialBar(
+        p.sx, p.sy, 30, 3.5, m.hp, m.maxHp, m.hp,
+        m.team === 'blue' ? '#60a5fa' : '#f87171',
+        m.team === 'blue' ? '#2563eb' : '#b91c1c',
+        0, 0, false
+      );
     }
 
-    // 野怪/大龍血條
+    // 2. 防禦塔／主堡裝甲血條
+    for (const s of this.structures) {
+      if (!s.alive) continue;
+      const p = this.projectToScreen(s.x, s.y, s.type === 'nexus' ? 13.5 : 12);
+      if (!p) continue;
+      const isN = s.type === 'nexus';
+      drawCommercialBar(
+        p.sx, p.sy, isN ? 96 : 68, isN ? 8 : 6.5, s.hp, s.maxHp, s.hp,
+        s.team === 'blue' ? '#7dd3fc' : '#fca5a5',
+        s.team === 'blue' ? '#0284c7' : '#dc2626',
+        0, 500, true
+      );
+    }
+
+    // 3. 野怪／星界巨龍／虛空霸主史詩血條
     for (const mon of this.monsters) {
       if (!mon.alive) continue;
-      const p = this.projectToScreen(mon.x, mon.y, mon.isDragon ? 11 : 6);
+      const p = this.projectToScreen(mon.x, mon.y, mon.isDragon ? 11.5 : 6.4);
       if (!p) continue;
-      drawBar(p.sx, p.sy, mon.isDragon ? 92 : 46, mon.isDragon ? 8 : 5, mon.hp / mon.maxHp, mon.isDragon ? '#c084fc' : '#f59e0b');
       if (mon.isDragon) {
-        ctx.font = '800 12px sans-serif';
+        const isBaron = mon.id === 'baron';
+        drawCommercialBar(
+          p.sx, p.sy, 118, 10, mon.hp, mon.maxHp, mon.hp,
+          isBaron ? '#e879f9' : '#67e8f9',
+          isBaron ? '#7e22ce' : '#0284c7',
+          0, 500, true
+        );
+        ctx.font = '800 12px "Microsoft JhengHei", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#e879f9';
-        ctx.fillText('🐉 星界巨龍', p.sx, p.sy - 6);
+        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(mon.name, p.sx, p.sy - 6);
+        ctx.fillStyle = isBaron ? '#f0abfc' : '#7dd3fc';
+        ctx.fillText(mon.name, p.sx, p.sy - 6);
+      } else {
+        drawCommercialBar(p.sx, p.sy, 52, 5.5, mon.hp, mon.maxHp, mon.hp, '#fcd34d', '#d97706', 0, 250, false);
       }
     }
 
-    // 英雄纖細血條 + 等級圓標（對齊 V2 概念圖）
+    // 4. 英雄商用級分段血條 + 能量副條 + 細金等級徽章
     for (const h of this.heroes) {
       if (!h.alive) continue;
-      const p = this.projectToScreen(h.x, h.y, 6.9);
+      const p = this.projectToScreen(h.x, h.y, 7.2);
       if (!p) continue;
-      const barCol = h.isPlayer ? '#4ade80' : h.team === 'blue' ? '#5fc5ff' : '#e9625b';
-      drawBar(p.sx + 6, p.sy, 58, 6, h.hp / h.maxHp, barCol, h.shield / h.maxHp);
+      const bx = p.sx + 9;
+      const by = p.sy;
+      const bw = 82;
+      const bh = 9.5;
 
-      // 左側等級圓標
-      ctx.fillStyle = '#0b1423';
-      ctx.strokeStyle = '#c9aa72';
-      ctx.lineWidth = 1.5;
+      const cTop = h.isPlayer ? '#86efac' : h.team === 'blue' ? '#7dd3fc' : '#fca5a5';
+      const cBot = h.isPlayer ? '#16a34a' : h.team === 'blue' ? '#0284c7' : '#dc2626';
+      drawCommercialBar(bx, by, bw, bh, h.hp, h.maxHp, h.displayHp, cTop, cBot, h.shield, 250, true);
+
+      // 血條下方細能量／經驗副條
+      const xpRatio = clamp(h.xp / Math.max(1, h.level * 140), 0, 1);
+      ctx.fillStyle = 'rgba(5, 10, 18, 0.85)';
+      ctx.fillRect(bx - bw / 2 - 1, by + bh + 1.5, bw + 2, 3.2);
+      ctx.fillStyle = h.dragonBuffTimer > 0 ? '#f5c451' : '#38bdf8';
+      ctx.fillRect(bx - bw / 2, by + bh + 2, bw * (h.isPlayer ? xpRatio : 0.72), 2.2);
+
+      // 左側立體細金等級徽章
+      const lx = bx - bw / 2 - 11;
+      const ly = by + bh / 2 + 1;
+      const lg = ctx.createRadialGradient(lx - 2, ly - 3, 1, lx, ly, 11);
+      lg.addColorStop(0, '#27445d');
+      lg.addColorStop(1, '#09111e');
+      ctx.fillStyle = lg;
+      ctx.strokeStyle = h.isPlayer ? '#f5c451' : '#c9aa72';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(p.sx - 28, p.sy + 3, 9, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 10.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.font = '800 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#f2e8cf';
-      ctx.fillText(String(h.level), p.sx - 28, p.sy + 6.5);
 
-      ctx.font = '700 11px sans-serif';
-      ctx.fillStyle = h.isPlayer ? '#f2e8cf' : '#cbd5e1';
-      ctx.fillText(h.hero.name, p.sx + 6, p.sy - 5);
+      ctx.font = '900 10.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff7e0';
+      ctx.fillText(String(h.level), lx, ly + 3.8);
+
+      // 英雄名稱（黑邊描字確保任何背景都清晰）
+      ctx.font = '800 11.5px "Microsoft JhengHei", sans-serif';
+      ctx.strokeStyle = 'rgba(4, 8, 16, 0.92)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(h.hero.name, bx, by - 5.5);
+      ctx.fillStyle = h.isPlayer ? '#fff7e0' : h.team === 'blue' ? '#bae6fd' : '#fecaca';
+      ctx.fillText(h.hero.name, bx, by - 5.5);
     }
 
     // 浮動傷害/提示文字

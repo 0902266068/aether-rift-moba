@@ -91,7 +91,7 @@
       <button id="btn-exit-match" class="exit-btn" title="返回大廳">✕</button>
     </div>
 
-    <!-- 左上角小地圖 + 6 格裝備欄 + 商店按鈕 -->
+    <!-- 左上角小地圖 + 6 格商用裝備欄 + 商店按鈕 + 一鍵快購浮動推薦卡 -->
     <div class="left-top-stack">
       <div class="minimap-wrap">
         <canvas id="minimap-canvas" width="172" height="172"></canvas>
@@ -103,6 +103,13 @@
           <span id="shop-gold-badge">500</span>
         </button>
       </div>
+      <button id="quick-buy-btn" class="quick-buy-card hidden" title="點擊一鍵購買推薦裝備">
+        <span id="quick-buy-icon" class="qb-icon"></span>
+        <span class="qb-info">
+          <b id="quick-buy-name">星風戰靴</b>
+          <small id="quick-buy-cost">300 金幣 · 點擊快購</small>
+        </span>
+      </button>
     </div>
 
     <!-- 擊殺播報 -->
@@ -135,6 +142,35 @@
           <button id="btn-close-shop" class="exit-btn">✕</button>
         </div>
         <div id="shop-grid" class="shop-grid"></div>
+        <div class="shop-footer">
+          <div class="shop-owned-wrap">
+            <span class="shop-owned-label">已裝備（點擊出售退 70% 金幣）</span>
+            <div id="shop-owned-slots" class="shop-owned-slots"></div>
+          </div>
+          <div id="shop-live-stats" class="shop-live-stats"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部中央商用英雄狀態面板（頭像 + 精準血條數值 + 經驗條 + 實時屬性） -->
+    <div class="player-hud-panel" id="player-hud-panel">
+      <div class="phud-portrait-wrap">
+        <canvas id="phud-portrait" width="48" height="48"></canvas>
+        <span class="phud-lvl" id="phud-lvl">1</span>
+      </div>
+      <div class="phud-bars">
+        <div class="phud-top-row">
+          <span class="phud-name" id="phud-name">凌辰</span>
+          <span class="phud-stats" id="phud-stats">⚔78 · ⚡235</span>
+        </div>
+        <div class="phud-hp-track">
+          <div class="phud-hp-trail" id="phud-hp-trail"></div>
+          <div class="phud-hp-fill" id="phud-hp-fill"></div>
+          <span class="phud-hp-text" id="phud-hp-text">1180 / 1180</span>
+        </div>
+        <div class="phud-xp-track">
+          <div class="phud-xp-fill" id="phud-xp-fill"></div>
+        </div>
       </div>
     </div>
 

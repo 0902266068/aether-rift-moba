@@ -52,3 +52,63 @@ export function getItemCategoryIconSvg(category) {
   }
   return `<svg viewBox="0 0 24 24" fill="none" stroke="#5FC5FF" stroke-width="1.8" stroke-linecap="round"><path d="M5 18h14M7 18l3-9 4 3 3-6"/></svg>`;
 }
+
+export function getItemTier(cost) {
+  if (cost >= 1150) return 'legendary';
+  if (cost >= 750) return 'epic';
+  return 'rare';
+}
+
+/**
+ * 12 件專屬商用質感裝備圖示（雙層金屬漸層＋發光核心＋專屬造型，不再共用單調分類線框）
+ */
+export function getItemIconSvg(item) {
+  const id = typeof item === 'string' ? item : item?.id;
+  const col = (typeof item === 'object' && item?.color) ? item.color : '#c9aa72';
+  const wrap = (inner) => `
+    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="g-${id}" cx="50%" cy="38%" r="62%">
+          <stop offset="0%" stop-color="${col}" stop-opacity="0.48"/>
+          <stop offset="70%" stop-color="#101b2e" stop-opacity="0.94"/>
+          <stop offset="100%" stop-color="#070d18" stop-opacity="1"/>
+        </radialGradient>
+        <linearGradient id="m-${id}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fff4d2"/>
+          <stop offset="48%" stop-color="${col}"/>
+          <stop offset="100%" stop-color="#5c4724"/>
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="45" height="45" rx="7" fill="url(#g-${id})" stroke="url(#m-${id})" stroke-width="2"/>
+      ${inner}
+    </svg>`;
+
+  switch (id) {
+    case 'boots_wind':
+      return wrap(`<path d="M12 33h24l2-5-8-2-4-11-7 1 2 10-7 3-2 4Z" fill="url(#m-${id})" stroke="#e0f2fe" stroke-width="1.4"/><path d="M29 15l9-4-3 6 6-1-7 5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>`);
+    case 'boots_aether':
+      return wrap(`<path d="M11 34h25l2-6-9-2-3-12-8 2 2 10-7 3-2 5Z" fill="url(#m-${id})" stroke="#e0e7ff" stroke-width="1.4"/><path d="M27 11c6 1 11 5 12 10-5-1-9 0-12 2" fill="#818cf8" fill-opacity="0.65" stroke="#e0e7ff" stroke-width="1.4"/>`);
+    case 'blade_fang':
+      return wrap(`<path d="M35 10L20 27l-5-4-3 3 5 4-5 6 3 2 5-6 4 4 3-3-4-4 15-16 1-3Z" fill="url(#m-${id})" stroke="#fef3c7" stroke-width="1.3"/><path d="M34 11L19 28" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.8"/>`);
+    case 'blade_vamp':
+      return wrap(`<path d="M16 37L30 14c7 1 10 7 6 14-3-4-7-5-10-4l-7 14-3-1Z" fill="url(#m-${id})" stroke="#fecaca" stroke-width="1.4"/><circle cx="31" cy="18" r="2.8" fill="#ffffff"/>`);
+    case 'blade_infinity':
+      return wrap(`<path d="M37 8L18 28l-5-4-3 3 5 4-6 7 3 2 6-7 5 4 3-3-5-4L39 11l-2-3Z" fill="url(#m-${id})" stroke="#fffbeb" stroke-width="1.5"/><circle cx="24" cy="24" r="14" stroke="#fbbf24" stroke-opacity="0.45" stroke-dasharray="4 3" stroke-width="1.5"/><path d="M36 9L19 27" stroke="#ffffff" stroke-width="2"/>`);
+    case 'orb_arcana':
+      return wrap(`<circle cx="24" cy="24" r="11" fill="url(#m-${id})" stroke="#f3e8ff" stroke-width="1.6"/><ellipse cx="24" cy="24" rx="17" ry="6.5" transform="rotate(-28 24 24)" stroke="#e9d5ff" stroke-width="1.5"/><circle cx="21" cy="20" r="3" fill="#ffffff" fill-opacity="0.85"/>`);
+    case 'staff_void':
+      return wrap(`<path d="M13 38L29 19" stroke="#d8b4fe" stroke-width="3.2" stroke-linecap="round"/><circle cx="32" cy="15" r="6.5" fill="url(#m-${id})" stroke="#faf5ff" stroke-width="1.6"/><path d="M24 12c3-5 12-5 15 1" stroke="#e9d5ff" stroke-width="1.5" stroke-linecap="round"/>`);
+    case 'crown_cosmos':
+      return wrap(`<path d="M10 33L13 17l7 6 4-10 4 10 7-6 3 16H10Z" fill="url(#m-${id})" stroke="#fdf4ff" stroke-width="1.5"/><circle cx="24" cy="24" r="3" fill="#ffffff"/><circle cx="15" cy="26" r="1.8" fill="#fef08a"/><circle cx="33" cy="26" r="1.8" fill="#fef08a"/>`);
+    case 'armor_jade':
+      return wrap(`<path d="M24 9l13 5v9c0 8-5.5 14-13 17-7.5-3-13-9-13-17v-9l13-5Z" fill="url(#m-${id})" stroke="#d1fae5" stroke-width="1.5"/><circle cx="24" cy="23" r="5" fill="#ecfdf5" fill-opacity="0.75" stroke="#059669" stroke-width="1.5"/>`);
+    case 'armor_cyber':
+      return wrap(`<path d="M15 12h18l4 8-4 16H15l-4-16 4-8Z" fill="url(#m-${id})" stroke="#cffafe" stroke-width="1.5"/><path d="M18 19h12l-2 9h-8l-2-9Z" fill="#083344" stroke="#67e8f9" stroke-width="1.4"/><circle cx="24" cy="23" r="2.6" fill="#a5f3fc"/>`);
+    case 'armor_titan':
+      return wrap(`<path d="M24 8l15 6v10c0 9-6.5 15-15 18-8.5-3-15-9-15-18V14l15-6Z" fill="url(#m-${id})" stroke="#dbeafe" stroke-width="1.6"/><path d="M24 13v23M14 21h20" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round"/>`);
+    case 'relic_dragon':
+      return wrap(`<polygon points="24,7 37,24 24,41 11,24" fill="url(#m-${id})" stroke="#ffe4e6" stroke-width="1.6"/><polygon points="24,13 31,24 24,35 17,24" fill="#fff1f2" fill-opacity="0.65"/><circle cx="24" cy="24" r="3.5" fill="#ffffff"/>`);
+    default:
+      return wrap(`<circle cx="24" cy="24" r="10" fill="url(#m-${id})" stroke="#fff" stroke-width="1.5"/>`);
+  }
+}
