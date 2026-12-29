@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { HEROES } from '../data/heroes.js';
-import { MAP_SIZE, BASES, LANE_WAYPOINTS, BUSHES, createInitialStructures } from './map.js';
+import { MAP_SIZE, BASES, LANE_WAYPOINTS, BUSHES, JUNGLE_PITS, JUNGLE_CAMPS, createInitialStructures } from './map.js';
 import { audio } from './audio.js';
 import { createFlagstoneTextures, createGrassTexture, createWaterTexture } from './textures.js';
 import {
@@ -61,20 +61,22 @@ export class MobaEngine3D {
     this.scene.environmentIntensity = 0.62;
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 560);
+    this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 780);
+    this.shakeTime = 0;
+    this.shakeAmp = 0;
 
     // V2 電影級寫實光影：斜陽暖金主光 + 清冷山林霧青天光（立體陰影與團戰高對比辨識度）
     const hemi = new THREE.HemisphereLight(0x9bd2e6, 0x1e2e24, 0.92);
     this.scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xffe6bf, 2.05);
-    sun.position.set(170, 148, 118);
+    sun.position.set(260, 210, 190);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0005;
     sun.shadow.camera.near = 20;
-    sun.shadow.camera.far = 450;
-    const d = 155;
+    sun.shadow.camera.far = 720;
+    const d = 240;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -116,8 +118,10 @@ export class MobaEngine3D {
   build3DMap() {
     const size = MAP_SIZE * S;
     const grassTex = createGrassTexture();
+    grassTex.repeat.set(26, 26);
     const flagstone = createFlagstoneTextures();
     this.waterTex = createWaterTexture();
+    this.waterTex.repeat.set(2.4, 24);
 
     // 自然林地草地主地面
     const groundGeo = new THREE.PlaneGeometry(size, size);
@@ -129,7 +133,7 @@ export class MobaEngine3D {
     this.worldGroup.add(ground);
 
     // 幽翠深山溪流河道（高反射濕潤水面 + 柔和波光）
-    const riverGeo = new THREE.PlaneGeometry(18, size * 1.12);
+    const riverGeo = new THREE.PlaneGeometry(24, size * 1.15);
     const riverMat = new THREE.MeshStandardMaterial({
       map: this.waterTex,
       color: 0x2c7c8d,
@@ -156,21 +160,21 @@ export class MobaEngine3D {
         const ang = Math.atan2(b.y - a.y, b.x - a.x);
         const segMap = flagstone.map.clone();
         segMap.needsUpdate = true;
-        segMap.repeat.set(Math.max(1, len / 12), 1.4);
+        segMap.repeat.set(Math.max(1, len / 12), 1.6);
         const segRough = flagstone.roughnessMap.clone();
         segRough.needsUpdate = true;
-        segRough.repeat.set(Math.max(1, len / 12), 1.4);
+        segRough.repeat.set(Math.max(1, len / 12), 1.6);
 
         const segBump = flagstone.bumpMap.clone();
         segBump.needsUpdate = true;
-        segBump.repeat.set(Math.max(1, len / 12), 1.4);
+        segBump.repeat.set(Math.max(1, len / 12), 1.6);
 
         const segGroup = new THREE.Group();
         segGroup.position.set(((a.x + b.x) / 2) * S, 0, ((a.y + b.y) / 2) * S);
         segGroup.rotation.y = -ang;
 
         const seg = new THREE.Mesh(
-          new THREE.BoxGeometry(len, 0.32, 13.5),
+          new THREE.BoxGeometry(len, 0.32, 15.5),
           new THREE.MeshStandardMaterial({
             map: segMap,
             roughnessMap: segRough,
@@ -185,9 +189,9 @@ export class MobaEngine3D {
         segGroup.add(seg);
 
         // 雙側雕刻路緣石
-        for (const side of [-7.05, 7.05]) {
-          const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.44, 0.68), curbMat);
-          curb.position.set(0, 0.18, side);
+        for (const side of [-8.05, 8.05]) {
+          const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.46, 0.72), curbMat);
+          curb.position.set(0, 0.19, side);
           curb.receiveShadow = true;
           segGroup.add(curb);
         }
@@ -202,15 +206,15 @@ export class MobaEngine3D {
         new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x5fc5ff : 0xe9625b, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(b.x * S, 0.22, b.y * S);
+      ring.position.set(b.x * S, 0.35, b.y * S);
       this.worldGroup.add(ring);
     }
 
     // 真實 3D GLB 隱身草叢群（徹底取代幾何多面體草球）
     buildStealthBushes(this.worldGroup, BUSHES, S);
 
-    // 中路古城石橋、瀑布遺跡、古城牆與真實 3D GLB 林木苔岩
-    this.scenery = buildMidLaneScenery(this.worldGroup, MAP_SIZE, S);
+    // 史詩 440x440 戰場地標：主城聖殿、雙龍坑競技台、石拱橋、瀑布遺跡、真實 3D 古松與苔岩
+    this.scenery = buildMidLaneScenery(this.worldGroup, MAP_SIZE, S, BASES, JUNGLE_PITS);
   }
 
   buildAimIndicators() {
@@ -315,13 +319,10 @@ export class MobaEngine3D {
       s.mesh = this.createStructureMesh(s);
     }
 
-    // 野區野怪 + 東南河道龍坑星界巨龍（不擋住中路石橋交鋒！）
+    // 雙史詩河道龍坑 Boss + 四大野區 6 組野怪營地
     this.monsters = [
-      this.createMonsterUnit('dragon', '星界巨龍 (大龍)', 1620, 1620, true),
-      this.createMonsterUnit('buff-b1', '藍域守護者', 780, 1280, false),
-      this.createMonsterUnit('buff-b2', '赤炎魔像', 1320, 1860, false),
-      this.createMonsterUnit('buff-r1', '藍域守護者', 1820, 1320, false),
-      this.createMonsterUnit('buff-r2', '赤炎魔像', 1280, 740, false),
+      ...JUNGLE_PITS.map((pit) => this.createMonsterUnit(pit.id, pit.name, pit.x, pit.y, true)),
+      ...JUNGLE_CAMPS.map((camp) => this.createMonsterUnit(camp.id, camp.name, camp.x, camp.y, false)),
     ];
 
     this.minions = [];
@@ -524,7 +525,9 @@ export class MobaEngine3D {
     if (!p || !p.alive || this.matchOver) return;
     if (p.recallTimer > 0) return;
     p.recallTimer = 3.5;
-    this.spawnRing3D(p.x, p.y, 95, 0x5fc5ff, 0.9);
+    audio.playRecall();
+    this.spawnRing3D(p.x, p.y, 105, 0x5fc5ff, 1.2);
+    this.spawnPillar3D(p.x, p.y, 0x5fc5ff, 3.2, 2.2);
     this.spawnText(p.x, p.y, '星界回城引導中...', '#5fc5ff');
   }
 
@@ -608,6 +611,37 @@ export class MobaEngine3D {
     this.vfx3d.push({ type: 'beam', mesh, life: duration, maxLife: duration });
   }
 
+  spawnPillar3D(x, y, colorHex, duration = 0.85, radius = 2.0) {
+    this.trimVfxBudget();
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.7, radius, 18, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    mesh.position.set(x * S, 9, y * S);
+    this.dynamicGroup.add(mesh);
+    this.vfx3d.push({ type: 'beam', mesh, life: duration, maxLife: duration });
+  }
+
+  spawnHitSparks3D(x, y, colorHex = 0xffe082) {
+    this.trimVfxBudget();
+    const sp = createGlowSprite(colorHex, 5.2, 0.9);
+    sp.position.set(x * S, 2.6, y * S);
+    this.dynamicGroup.add(sp);
+    this.vfx3d.push({ type: 'beam', mesh: sp, life: 0.18, maxLife: 0.18 });
+  }
+
+  triggerShake(amp = 0.9, duration = 0.22) {
+    this.shakeAmp = Math.max(this.shakeAmp, amp);
+    this.shakeTime = Math.max(this.shakeTime, duration);
+  }
+
   spawnText(x, y, text, color = '#ffffff') {
     this.floatingTexts.push({ x, y, text, color, offsetY: 0, life: 0.9, maxLife: 0.9 });
   }
@@ -639,6 +673,9 @@ export class MobaEngine3D {
       this.scenery.shrineOrb.rotation.y += dt * 1.2;
       this.scenery.shrineOrb.position.y = 12.6 + Math.sin(this.time * 2.2) * 0.45;
     }
+    if (this.scenery?.fountainRings) {
+      for (const r of this.scenery.fountainRings) r.rotation.z += dt * 0.9;
+    }
     this.fpsFrames++;
     this.fpsTimer += dt;
     if (this.fpsTimer >= 0.5) {
@@ -647,13 +684,19 @@ export class MobaEngine3D {
       this.fpsTimer = 0;
     }
 
-    // 鏡頭平滑跟隨玩家（適當拉遠，清晰看到兵線、石橋與敵我）
+    // 鏡頭平滑跟隨玩家（配合 4400x4400 史詩大地圖的開闊戰術視角 + 終極技/擊殺震動反饋）
     const targetCamX = this.player.x * S;
-    const targetCamZ = this.player.y * S + 44;
+    const targetCamZ = this.player.y * S + 48;
     this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, dt * 8);
-    this.camera.position.y = 52;
+    this.camera.position.y = 58;
     this.camera.position.z += (targetCamZ - this.camera.position.z) * Math.min(1, dt * 8);
-    this.camera.lookAt(this.camera.position.x, 1.5, this.camera.position.z - 44);
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
+      const s = this.shakeAmp * (this.shakeTime / 0.25);
+      this.camera.position.x += (Math.random() - 0.5) * s;
+      this.camera.position.z += (Math.random() - 0.5) * s;
+    }
+    this.camera.lookAt(this.camera.position.x, 1.8, this.camera.position.z - 48);
 
     this.cb.onHudUpdate?.({
       time: this.time,
@@ -1056,6 +1099,8 @@ export class MobaEngine3D {
 
     if (attacker.isPlayer || target.isPlayer) {
       this.spawnText(target.x, target.y, `-${dmg}`, target.isPlayer ? '#f87171' : '#fde047');
+      this.spawnHitSparks3D(target.x, target.y, target.isPlayer ? 0xf87171 : 0xffe082);
+      if (attacker.isPlayer) audio.playHit();
     }
 
     if (target.hp <= 0) {
@@ -1075,7 +1120,10 @@ export class MobaEngine3D {
       if (killer.type === 'hero') {
         killer.kills++;
         this.grantReward(killer, 260, 170);
-        if (killer.isPlayer) audio.playKill();
+        if (killer.isPlayer) {
+          audio.playKill();
+          this.triggerShake(1.6, 0.28);
+        }
         this.cb.onKillBanner?.(`${killer.hero.name} 擊殺了 ${victim.hero.name}！`);
       }
     } else if (victim.type === 'minion') {
@@ -1121,7 +1169,8 @@ export class MobaEngine3D {
       hero.level++;
       this.recalcHeroStats(hero);
       if (hero.isPlayer) audio.playLevelUp();
-      this.spawnRing3D(hero.x, hero.y, 85, 0xf5c451, 0.55);
+      this.spawnRing3D(hero.x, hero.y, 95, 0xf5c451, 0.65);
+      this.spawnPillar3D(hero.x, hero.y, 0xf5c451, 0.9, 2.2);
       this.spawnText(hero.x, hero.y, `LEVEL UP! Lv.${hero.level}`, '#f5c451');
     }
   }

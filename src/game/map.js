@@ -1,50 +1,88 @@
-export const MAP_SIZE = 2600;
+/**
+ * 《星界裂隙：萬象之戰》史詩級三路 MOBA 地圖配置（4400 x 4400，近 3 倍戰場面積）
+ * - 三路完整外塔 / 內塔 / 高地塔（雙方各 9 座防禦塔 + 1 座主堡 = 20 座建築）
+ * - 四大野區象限（雙紅藍 Buff + 野區守衛）+ 雙史詩河道龍坑（星界巨龍 + 虛空霸主）
+ * - 16 處戰術隱身草叢（邊路草叢、河道三角草、中路側翼草、龍坑入口草）
+ */
+export const MAP_SIZE = 4400;
 
 export const BASES = {
-  blue: { x: 260, y: MAP_SIZE - 260, fountainRadius: 170, nexusX: 390, nexusY: MAP_SIZE - 390 },
-  red: { x: MAP_SIZE - 260, y: 260, fountainRadius: 170, nexusX: MAP_SIZE - 390, nexusY: 390 },
+  blue: { x: 360, y: MAP_SIZE - 360, fountainRadius: 210, nexusX: 590, nexusY: MAP_SIZE - 590 },
+  red: { x: MAP_SIZE - 360, y: 360, fountainRadius: 210, nexusX: MAP_SIZE - 590, nexusY: 590 },
 };
 
-// 三路兵線路徑點 (從藍方往紅方)
+// 三路兵線路徑點 (從藍方高地往紅方高地)
 export const LANE_WAYPOINTS = {
   top: [
-    { x: 380, y: MAP_SIZE - 450 },
-    { x: 280, y: 1400 },
-    { x: 280, y: 340 },
-    { x: 1300, y: 280 },
-    { x: MAP_SIZE - 420, y: 380 },
+    { x: 540, y: MAP_SIZE - 780 },
+    { x: 380, y: 2900 },
+    { x: 380, y: 1650 },
+    { x: 380, y: 420 },
+    { x: 1650, y: 380 },
+    { x: 2900, y: 380 },
+    { x: MAP_SIZE - 780, y: 540 },
   ],
   mid: [
-    { x: 460, y: MAP_SIZE - 460 },
-    { x: 960, y: MAP_SIZE - 960 },
+    { x: 740, y: MAP_SIZE - 740 },
+    { x: 1420, y: MAP_SIZE - 1420 },
     { x: MAP_SIZE / 2, y: MAP_SIZE / 2 },
-    { x: MAP_SIZE - 960, y: 960 },
-    { x: MAP_SIZE - 460, y: 460 },
+    { x: MAP_SIZE - 1420, y: 1420 },
+    { x: MAP_SIZE - 740, y: 740 },
   ],
   bot: [
-    { x: 450, y: MAP_SIZE - 380 },
-    { x: 1300, y: MAP_SIZE - 280 },
-    { x: MAP_SIZE - 340, y: MAP_SIZE - 280 },
-    { x: MAP_SIZE - 280, y: 1200 },
-    { x: MAP_SIZE - 380, y: 450 },
+    { x: 780, y: MAP_SIZE - 540 },
+    { x: 1650, y: MAP_SIZE - 380 },
+    { x: 2900, y: MAP_SIZE - 380 },
+    { x: MAP_SIZE - 420, y: MAP_SIZE - 380 },
+    { x: MAP_SIZE - 380, y: 2750 },
+    { x: MAP_SIZE - 380, y: 1500 },
+    { x: MAP_SIZE - 540, y: 780 },
   ],
 };
 
-// 原創草叢 (隱蔽區域)
+// 雙史詩河道龍坑座標（東南星界巨龍坑 + 西北虛空霸主坑）
+export const JUNGLE_PITS = [
+  { id: 'dragon', name: '星界巨龍 (大龍)', x: 2920, y: 2920, r: 230, isDragon: true, color: 0x5fc5ff },
+  { id: 'baron', name: '虛空霸主 (暗影龍)', x: 1480, y: 1480, r: 230, isDragon: true, color: 0xa855f7 },
+];
+
+// 四大野區 6 組野怪營地
+export const JUNGLE_CAMPS = [
+  { id: 'buff-b1', name: '藍域守護者', x: 1180, y: 2150 },
+  { id: 'buff-b2', name: '赤炎魔像', x: 2250, y: 3240 },
+  { id: 'camp-b3', name: '林地石衛', x: 1420, y: 3320 },
+  { id: 'buff-r1', name: '藍域守護者', x: 3220, y: 2250 },
+  { id: 'buff-r2', name: '赤炎魔像', x: 2150, y: 1160 },
+  { id: 'camp-r3', name: '林地石衛', x: 2980, y: 1080 },
+];
+
+// 16 處戰術隱身草叢
 export const BUSHES = [
-  { x: 920, y: 1240, r: 62 },
-  { x: 1680, y: 1360, r: 62 },
-  { x: 1240, y: 920, r: 58 },
-  { x: 1360, y: 1680, r: 58 },
-  { x: 420, y: 1120, r: 56 },
-  { x: 2180, y: 1480, r: 56 },
-  { x: 1120, y: 2180, r: 56 },
-  { x: 1480, y: 420, r: 56 },
+  // 中路河道兩側側翼草叢
+  { x: 1820, y: 2180, r: 78 },
+  { x: 2580, y: 2220, r: 78 },
+  { x: 2180, y: 1820, r: 74 },
+  { x: 2220, y: 2580, r: 74 },
+  // 上路邊草與河道三角草
+  { x: 560, y: 1880, r: 72 },
+  { x: 560, y: 1150, r: 72 },
+  { x: 1150, y: 560, r: 72 },
+  { x: 1880, y: 560, r: 72 },
+  // 下路邊草與河道三角草
+  { x: 3840, y: 2520, r: 72 },
+  { x: 3840, y: 3250, r: 72 },
+  { x: 3250, y: 3840, r: 72 },
+  { x: 2520, y: 3840, r: 72 },
+  // 龍坑與野區入口伏擊草
+  { x: 1680, y: 1260, r: 68 },
+  { x: 2720, y: 3140, r: 68 },
+  { x: 1320, y: 2780, r: 68 },
+  { x: 3080, y: 1620, r: 68 },
 ];
 
 export function createInitialStructures() {
   const structures = [];
-  const addTower = (id, team, lane, x, y, hp = 2200) => {
+  const addTower = (id, team, lane, x, y, hp = 2400) => {
     structures.push({
       id,
       type: 'tower',
@@ -52,34 +90,44 @@ export function createInitialStructures() {
       lane,
       x,
       y,
-      radius: 42,
+      radius: 44,
       hp,
       maxHp: hp,
-      atk: 145,
-      range: 310,
-      atkCd: 1.15,
+      atk: 155,
+      range: 330,
+      atkCd: 1.12,
       cdTimer: 0,
       alive: true,
     });
   };
 
-  // 藍方防禦塔
-  addTower('b-top-1', 'blue', 'top', 290, 960);
-  addTower('b-top-2', 'blue', 'top', 290, 1740);
-  addTower('b-mid-1', 'blue', 'mid', 980, 1620);
-  addTower('b-mid-2', 'blue', 'mid', 670, 1930);
-  addTower('b-bot-1', 'blue', 'bot', 1640, 2310);
-  addTower('b-bot-2', 'blue', 'bot', 860, 2310);
+  // 藍方 9 座防禦塔（外塔 / 內塔 / 高地塔）
+  addTower('b-top-1', 'blue', 'top', 390, 1520, 2200);
+  addTower('b-top-2', 'blue', 'top', 390, 2550, 2500);
+  addTower('b-top-3', 'blue', 'top', 450, 3360, 2800);
 
-  // 紅方防禦塔
-  addTower('r-top-1', 'red', 'top', 960, 290);
-  addTower('r-top-2', 'red', 'top', 1740, 290);
-  addTower('r-mid-1', 'red', 'mid', 1620, 980);
-  addTower('r-mid-2', 'red', 'mid', 1930, 670);
-  addTower('r-bot-1', 'red', 'bot', 2310, 1640);
-  addTower('r-bot-2', 'red', 'bot', 2310, 860);
+  addTower('b-mid-1', 'blue', 'mid', 1640, 2760, 2200);
+  addTower('b-mid-2', 'blue', 'mid', 1240, 3160, 2500);
+  addTower('b-mid-3', 'blue', 'mid', 920, 3480, 2800);
 
-  // 雙方主堡 (Nexus)
+  addTower('b-bot-1', 'blue', 'bot', 2880, 4010, 2200);
+  addTower('b-bot-2', 'blue', 'bot', 1850, 4010, 2500);
+  addTower('b-bot-3', 'blue', 'bot', 1040, 3950, 2800);
+
+  // 紅方 9 座防禦塔（外塔 / 內塔 / 高地塔）
+  addTower('r-top-1', 'red', 'top', 1520, 390, 2200);
+  addTower('r-top-2', 'red', 'top', 2550, 390, 2500);
+  addTower('r-top-3', 'red', 'top', 3360, 450, 2800);
+
+  addTower('r-mid-1', 'red', 'mid', 2760, 1640, 2200);
+  addTower('r-mid-2', 'red', 'mid', 3160, 1240, 2500);
+  addTower('r-mid-3', 'red', 'mid', 3480, 920, 2800);
+
+  addTower('r-bot-1', 'red', 'bot', 4010, 2880, 2200);
+  addTower('r-bot-2', 'red', 'bot', 4010, 1850, 2500);
+  addTower('r-bot-3', 'red', 'bot', 3950, 1040, 2800);
+
+  // 雙方星界主堡 (Nexus)
   structures.push({
     id: 'b-nexus',
     type: 'nexus',
@@ -87,11 +135,11 @@ export function createInitialStructures() {
     lane: 'mid',
     x: BASES.blue.nexusX,
     y: BASES.blue.nexusY,
-    radius: 62,
-    hp: 4500,
-    maxHp: 4500,
-    atk: 170,
-    range: 330,
+    radius: 68,
+    hp: 5200,
+    maxHp: 5200,
+    atk: 185,
+    range: 360,
     atkCd: 1.0,
     cdTimer: 0,
     alive: true,
@@ -104,11 +152,11 @@ export function createInitialStructures() {
     lane: 'mid',
     x: BASES.red.nexusX,
     y: BASES.red.nexusY,
-    radius: 62,
-    hp: 4500,
-    maxHp: 4500,
-    atk: 170,
-    range: 330,
+    radius: 68,
+    hp: 5200,
+    maxHp: 5200,
+    atk: 185,
+    range: 360,
     atkCd: 1.0,
     cdTimer: 0,
     alive: true,
@@ -118,111 +166,6 @@ export function createInitialStructures() {
 }
 
 export function drawMap(ctx, camX, camY, viewW, viewH, time) {
-  // 深空星界戰場底色
   ctx.fillStyle = '#0d1624';
   ctx.fillRect(camX, camY, viewW, viewH);
-
-  // 細微網格紋理
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.045)';
-  ctx.lineWidth = 1;
-  const grid = 100;
-  const startX = Math.floor(camX / grid) * grid;
-  const startY = Math.floor(camY / grid) * grid;
-  ctx.beginPath();
-  for (let x = startX; x <= camX + viewW; x += grid) {
-    ctx.moveTo(x, camY);
-    ctx.lineTo(x, camY + viewH);
-  }
-  for (let y = startY; y <= camY + viewH; y += grid) {
-    ctx.moveTo(camX, y);
-    ctx.lineTo(camX + viewW, y);
-  }
-  ctx.stroke();
-
-  // 星界裂隙河道 (對角線)
-  ctx.save();
-  ctx.strokeStyle = 'rgba(14, 165, 233, 0.22)';
-  ctx.lineWidth = 140;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(320, 320);
-  ctx.lineTo(MAP_SIZE - 320, MAP_SIZE - 320);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-  ctx.lineWidth = 60;
-  ctx.setLineDash([36, 28]);
-  ctx.lineDashOffset = -time * 30;
-  ctx.beginPath();
-  ctx.moveTo(320, 320);
-  ctx.lineTo(MAP_SIZE - 320, MAP_SIZE - 320);
-  ctx.stroke();
-  ctx.restore();
-
-  // 三條兵線星光大道
-  ctx.save();
-  ctx.strokeStyle = '#1b2940';
-  ctx.lineWidth = 150;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const lane of Object.values(LANE_WAYPOINTS)) {
-    ctx.beginPath();
-    lane.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-    ctx.stroke();
-  }
-  // 道路中央星紋線
-  ctx.strokeStyle = 'rgba(245, 196, 81, 0.14)';
-  ctx.lineWidth = 4;
-  for (const lane of Object.values(LANE_WAYPOINTS)) {
-    ctx.beginPath();
-    lane.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // 中央星界符文陣
-  ctx.save();
-  ctx.translate(MAP_SIZE / 2, MAP_SIZE / 2);
-  ctx.rotate(time * 0.15);
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, 0, 120, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, 85, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // 雙方溫泉 (Fountain)
-  for (const [team, b] of Object.entries(BASES)) {
-    const grad = ctx.createRadialGradient(b.x, b.y, 10, b.x, b.y, b.fountainRadius);
-    if (team === 'blue') {
-      grad.addColorStop(0, 'rgba(59, 130, 246, 0.45)');
-      grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
-    } else {
-      grad.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
-      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.fountainRadius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 草叢
-  for (const bush of BUSHES) {
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
-    ctx.beginPath();
-    ctx.arc(bush.x, bush.y, bush.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.42)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-
-  // 地圖邊界
-  ctx.strokeStyle = 'rgba(245, 196, 81, 0.35)';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, MAP_SIZE - 8, MAP_SIZE - 8);
 }

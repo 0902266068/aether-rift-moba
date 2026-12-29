@@ -495,62 +495,127 @@ export function buildMonsterModel(isDragon) {
  * 石拱橋、多層瀑布與古拱門晶石遺跡、古城牆與戰旗、飛簷閣樓、岩塊與 Instanced 分層林木
  * （完全不影響碰撞、走線與視野）
  */
-export function buildMidLaneScenery(worldGroup, mapSize, scale) {
+export function buildMidLaneScenery(worldGroup, mapSize, scale, bases = null, junglePits = []) {
   const masonry = createMasonryTexture();
   const stoneMat = new THREE.MeshStandardMaterial({
     map: masonry.map,
     bumpMap: masonry.bumpMap,
     bumpScale: 0.2,
-    color: 0x76808a,
+    color: 0x626c76,
     roughness: 0.8,
-    metalness: 0.1,
+    metalness: 0.12,
   });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x525d66, roughness: 0.9, metalness: 0.06 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x263445, roughness: 0.55, metalness: 0.25 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x223042, roughness: 0.55, metalness: 0.25 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xc9aa72, roughness: 0.35, metalness: 0.78 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
 
   const cx = (mapSize / 2) * scale;
   const cz = (mapSize / 2) * scale;
 
-  // 1. 中央河道雕刻石拱橋（護欄 + 橋拱肋 + 4 座暖光石燈籠）
+  // 1. 中央河道雕刻石拱橋（寬幅橋面 + 細金護欄 + 4 座暖光石燈籠）
   const bridgeGroup = new THREE.Group();
   bridgeGroup.position.set(cx, 0, cz);
   bridgeGroup.rotation.y = Math.PI / 4;
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(22, 0.5, 14.4), stoneMat);
-  deck.position.y = 0.24;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(26, 0.55, 16.5), stoneMat);
+  deck.position.y = 0.26;
   deck.receiveShadow = true;
   bridgeGroup.add(deck);
 
-  for (const side of [-7.35, 7.35]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(21, 1.55, 0.95), stoneMat);
-    rail.position.set(0, 1.05, side);
+  for (const side of [-8.35, 8.35]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(25, 1.65, 1.05), stoneMat);
+    rail.position.set(0, 1.08, side);
     rail.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.24, 1.15), goldMat);
-    cap.position.set(0, 1.9, side);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(25.4, 0.26, 1.25), goldMat);
+    cap.position.set(0, 1.98, side);
     bridgeGroup.add(rail, cap);
 
-    // 側邊拱橋石柱與燈籠
-    for (const lx of [-9.2, 0, 9.2]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(1.25, lx === 0 ? 2.4 : 3.5, 1.25), stoneMat);
-      post.position.set(lx, lx === 0 ? 1.2 : 1.75, side);
+    for (const lx of [-11.2, 0, 11.2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1.35, lx === 0 ? 2.5 : 3.7, 1.35), stoneMat);
+      post.position.set(lx, lx === 0 ? 1.25 : 1.85, side);
       post.castShadow = true;
       bridgeGroup.add(post);
 
       if (lx !== 0) {
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.75, 0.65), lampMat);
-        lamp.position.set(lx, 3.85, side);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.65, 4), roofMat);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.7), lampMat);
+        lamp.position.set(lx, 4.05, side);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.7, 4), roofMat);
         roof.rotation.y = Math.PI / 4;
-        roof.position.set(lx, 4.45, side);
-        const glow = createGlowSprite(0xffd27d, 4.2, 0.55);
-        glow.position.set(lx, 3.85, side);
+        roof.position.set(lx, 4.7, side);
+        const glow = createGlowSprite(0xffd27d, 5.0, 0.62);
+        glow.position.set(lx, 4.05, side);
         bridgeGroup.add(lamp, roof, glow);
       }
     }
   }
   worldGroup.add(bridgeGroup);
+
+  // 1B. 藍紅雙方星界主城聖殿高地廣場 + 溫泉聖碑
+  const fountainRings = [];
+  if (bases) {
+    for (const [team, b] of Object.entries(bases)) {
+      const teamCol = team === 'blue' ? 0x5fc5ff : 0xe9625b;
+      const bx = b.nexusX * scale;
+      const bz = b.nexusY * scale;
+
+      // 八角高地主城石雕地台
+      const sanctum = new THREE.Mesh(
+        new THREE.CylinderGeometry(52, 55, 0.42, 8),
+        new THREE.MeshStandardMaterial({ map: masonry.map, color: team === 'blue' ? 0x3b4d5e : 0x523b42, roughness: 0.76, metalness: 0.16 })
+      );
+      sanctum.position.set(bx, 0.1, bz);
+      sanctum.receiveShadow = true;
+      worldGroup.add(sanctum);
+
+      // 主城高地外圍細金法陣環
+      const baseRing = new THREE.Mesh(
+        new THREE.RingGeometry(48, 50.5, 48),
+        new THREE.MeshBasicMaterial({ color: teamCol, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      baseRing.rotation.x = -Math.PI / 2;
+      baseRing.position.set(bx, 0.34, bz);
+      worldGroup.add(baseRing);
+
+      // 溫泉回血聖碑 + 懸浮旋轉星儀環
+      const fx = b.x * scale;
+      const fz = b.y * scale;
+      const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 11, 6), stoneMat);
+      obelisk.position.set(fx, 5.5, fz);
+      obelisk.castShadow = true;
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(2.4, 0),
+        new THREE.MeshStandardMaterial({ color: teamCol, emissive: teamCol, emissiveIntensity: 1.25, roughness: 0.1 })
+      );
+      orb.position.set(fx, 13.0, fz);
+      const astrolabe = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.2, 8, 32), goldMat);
+      astrolabe.position.set(fx, 13.0, fz);
+      astrolabe.rotation.x = Math.PI / 3;
+      const fHalo = createGlowSprite(teamCol, 16, 0.65);
+      fHalo.position.set(fx, 13.0, fz);
+      worldGroup.add(obelisk, orb, astrolabe, fHalo);
+      fountainRings.push(astrolabe);
+    }
+  }
+
+  // 1C. 雙史詩河道龍坑競技石台（星界巨龍坑 + 虛空霸主坑）
+  for (const pit of junglePits) {
+    const px = pit.x * scale;
+    const pz = pit.y * scale;
+    const pr = pit.r * scale;
+    const pitFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(pr, pr + 2, 0.32, 24),
+      new THREE.MeshStandardMaterial({ map: masonry.map, color: 0x35424e, roughness: 0.82, metalness: 0.12 })
+    );
+    pitFloor.position.set(px, 0.12, pz);
+    pitFloor.receiveShadow = true;
+    const pitRing = new THREE.Mesh(
+      new THREE.RingGeometry(pr * 0.72, pr * 0.82, 36),
+      new THREE.MeshBasicMaterial({ color: pit.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    pitRing.rotation.x = -Math.PI / 2;
+    pitRing.position.set(px, 0.31, pz);
+    worldGroup.add(pitFloor, pitRing);
+  }
 
   // 2. 中路西北側寫實岩壁瀑布 + 古城圓拱晶石神龕（以真實 env_rock.glb 堆疊自然山壁，告別平直方塊）
   const cliffGroup = new THREE.Group();
@@ -635,29 +700,49 @@ export function buildMidLaneScenery(worldGroup, mapSize, scale) {
   pavGroup.add(pavBase, pavRoof1, pavWin);
   worldGroup.add(pavGroup);
 
-  // 5. 真實 3D GLB 林木與河岸苔岩群（徹底取代幾何球體樹與平直方塊岩壁，兼顧 60 FPS 與視野可讀性）
+  // 5. 史詩 440x440 大地圖真實 3D GLB 林木與河岸／龍坑苔岩群（全部避開三路大道與野怪點）
   const treePositions = [
-    [62, 145], [75, 130], [52, 118], [148, 66], [162, 78], [182, 52],
-    [110, 198], [125, 210], [195, 115], [208, 128], [66, 62], [195, 195],
-    [88, 175], [175, 88], [46, 172], [212, 86], [108, 102], [156, 158],
-    [84, 152], [178, 104], [142, 182], [116, 76], [96, 122], [164, 136],
+    // 左上與右小野區森林
+    [82, 165], [96, 138], [68, 125], [128, 92], [162, 74], [198, 86],
+    [135, 198], [165, 182], [95, 250], [78, 286], [116, 296], [148, 245],
+    // 左下與右下野區森林
+    [172, 355], [212, 368], [248, 352], [286, 365], [335, 345], [358, 315],
+    [352, 265], [362, 215], [322, 182], [278, 198], [255, 256], [295, 242],
+    // 右上與中路兩側林地
+    [258, 82], [298, 96], [342, 118], [362, 152], [202, 158], [242, 128],
+    [186, 272], [244, 308], [112, 348], [336, 148],
+    // 地圖外圍邊界林帶
+    [18, 185], [18, 260], [185, 18], [265, 18], [422, 180], [422, 260], [180, 422], [265, 422],
   ];
 
-  // 河岸與瀑布周圍的寫實花崗岩巨石點位 [x, z, heightScale, yaw]（嚴格沿河道兩岸分佈，絕不佔用中路大道！）
-  // 注意：中路沿 (-1,+1) 對角線，河道沿 (-1,-1) 到 (+1,+1) 對角線
+  // 河岸、瀑布神龕與雙龍坑外圍寫實花崗岩巨石點位 [x, z, heightScale, yaw]（嚴格避開三條兵線！）
   const rockPlacements = [
     // 西北瀑布岩壁群
-    [cx - 30, cz - 30, 9.6, 0.4],
-    [cx - 37, cz - 26, 8.2, 1.7],
-    [cx - 25, cz - 38, 8.4, 2.5],
-    // 河道西北岸與東南岸天然礁石（避開中路石橋區域 |d| < 18）
-    [cx - 22, cz - 16, 4.4, 0.8],
-    [cx - 16, cz - 26, 4.6, 2.1],
-    [cx + 18, cz + 26, 5.0, 1.1],
-    [cx + 26, cz + 18, 4.6, 3.0],
-    [cx + 34, cz + 38, 5.8, 0.5],
-    [cx - 46, cz - 42, 6.2, 1.9],
-    [cx + 48, cz + 46, 6.0, 2.8],
+    [cx - 32, cz - 32, 10.5, 0.4],
+    [cx - 40, cz - 28, 8.8, 1.7],
+    [cx - 27, cz - 42, 9.0, 2.5],
+    // 河道沿岸天然礁石（避開中路石橋 |d| < 22）
+    [cx - 24, cz - 18, 4.8, 0.8],
+    [cx - 18, cz - 28, 5.0, 2.1],
+    [cx + 20, cz + 28, 5.4, 1.1],
+    [cx + 28, cz + 20, 5.0, 3.0],
+    [cx + 42, cz + 46, 6.4, 0.5],
+    [cx - 52, cz - 48, 6.8, 1.9],
+    // 東南星界巨龍坑弧形岩壁 (292, 292)
+    [314, 286, 7.6, 0.6],
+    [312, 308, 8.2, 1.5],
+    [292, 316, 7.8, 2.4],
+    [274, 308, 6.4, 3.1],
+    // 西北虛空霸主坑弧形岩壁 (148, 148)
+    [126, 154, 7.6, 0.9],
+    [128, 132, 8.2, 1.8],
+    [148, 124, 7.8, 2.7],
+    [166, 132, 6.4, 0.2],
+    // 四大野區石崖地標
+    [98, 212, 6.2, 1.2],
+    [342, 228, 6.2, 2.3],
+    [224, 344, 6.0, 0.7],
+    [216, 96, 6.0, 2.9],
   ];
 
   const treeFallbackGroup = new THREE.Group();
@@ -710,7 +795,7 @@ export function buildMidLaneScenery(worldGroup, mapSize, scale) {
     });
   });
 
-  return { waterfallMat, shrineOrb };
+  return { waterfallMat, shrineOrb, fountainRings };
 }
 
 /**
